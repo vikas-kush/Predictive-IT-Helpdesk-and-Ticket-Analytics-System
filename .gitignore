@@ -1,0 +1,22 @@
+# Virtual Environments
+venv/
+.venv/
+
+# Secrets & Environment Variables
+.env
+*.env.local
+
+# Python & Testing Cache
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Large Datasets & Raw ML Artifacts (optional: remove *.joblib if your trained model is small <10MB and you want it in Git)
+*.csv
+*.pkl
+*.joblib
+
+# IDE & OS Files
+.vscode/
+.DS_Store
+Thumbs.db
