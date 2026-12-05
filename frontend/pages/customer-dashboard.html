@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Customer Portal — EmberDesk IT Support</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>EmberDesk Customer Portal</span>
+    </div>
+    <div class="nav-right">
+      <span id="userGreeting">Loading...</span>
+      <button id="logoutBtn" class="btn-outline" type="button">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Left Column: Submit New Ticket -->
+    <section class="card">
+      <h2>Submit New Ticket</h2>
+      <p class="subtitle">Describe your issue clearly so our team can assist you promptly.</p>
+
+      <div id="ticketAlert" class="alert"></div>
+
+      <form id="ticketForm">
+        <div class="form-group">
+          <label for="ticketTitle">Issue Summary (min 5 characters)</label>
+          <input
+            type="text"
+            id="ticketTitle"
+            placeholder="e.g., Unable to connect to office VPN"
+            minlength="5"
+            maxlength="200"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="ticketCategory">Category</label>
+          <select id="ticketCategory">
+            <option value="">-- Let system / agent categorize --</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="ticketPriority">Urgency / Priority</label>
+          <select id="ticketPriority" required>
+            <option value="Low">Low — Minor inconvenience</option>
+            <option value="Medium" selected>Medium — Standard workflow impact</option>
+            <option value="High">High — Blocking key tasks</option>
+            <option value="Critical">Critical — System or team outage</option>
+          </select>
+        </div>
+
+        <div class="form-group">
+          <label for="ticketDescription">Detailed Description (min 10 characters)</label>
+          <textarea
+            id="ticketDescription"
+            placeholder="Include error messages, device info, or steps to reproduce..."
+            minlength="10"
+            maxlength="3000"
+            required
+          ></textarea>
+        </div>
+
+        <button type="submit" class="btn">Submit Support Ticket</button>
+      </form>
+    </section>
+
+    <!-- Right Column: My Tickets -->
+    <section class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+        <h2>My Tickets</h2>
+        <button id="refreshTicketsBtn" class="btn-outline" type="button">Refresh</button>
+      </div>
+      <p class="subtitle">Track the live status of your submitted IT requests.</p>
+
+      <div id="myTicketsList" class="ticket-list">
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Loading your tickets...</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/app.js"></script>
+</body>
+</html>

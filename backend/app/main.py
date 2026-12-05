@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-from app import models  # Ensures all 6 SQLAlchemy ORM models are loaded
-from app.routers import auth, users
+from app import models
+from app.routers import auth, tickets, users
 
 app = FastAPI(
     title="Predictive IT Helpdesk & Ticket Analytics API",
@@ -20,6 +20,7 @@ app.add_middleware(
 # Register routers
 app.include_router(auth.router)
 app.include_router(users.router)
+app.include_router(tickets.router)
 
 
 @app.get("/", tags=["Health"])
@@ -28,34 +29,9 @@ def health_check():
 
 
 
-# from fastapi import FastAPI
-# from fastapi.middleware.cors import CORSMiddleware
-# from app.routers import auth
+# added app.include_router(tickets.router) week4 implementation || added tickets in imports
 
-# app = FastAPI(
-#     title="Predictive IT Helpdesk & Ticket Analytics API",
-#     description="Backend API for IT ticket management, SLA tracking, and ML triage.",
-#     version="1.0.0",
-# )
-
-# # Allow frontend (HTML/JS) to communicate with FastAPI later in Week 7
-# app.add_middleware(
-#     CORSMiddleware,
-#     allow_origins=["*"],
-#     allow_credentials=True,
-#     allow_methods=["*"],
-#     allow_headers=["*"],
-# )
-
-# # Register routers
-# app.include_router(auth.router)
-
-
-# @app.get("/", tags=["Health"])
-# def health_check():
-#     return {"status": "ok", "message": "IT Helpdesk API is running"}
-
-
+# added app.include_router(tickets.router) week4 implementation || added users in imports
 
 
 # updated with above new code

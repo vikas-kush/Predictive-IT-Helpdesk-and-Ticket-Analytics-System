@@ -1,0 +1,307 @@
+:root {
+  --bg-main: #151517;
+  --bg-surface: #1e1e22;
+  --bg-elevated: #26262b;
+  --border-subtle: #313138;
+  --text-primary: #e6e2de;
+  --text-muted: #9e9a95;
+  --ember-primary: #d4846a;
+  --ember-hover: #c27359;
+  --ember-soft: rgba(212, 132, 106, 0.14);
+  --success-soft: rgba(126, 179, 138, 0.16);
+  --success-text: #8ec49a;
+  --warn-soft: rgba(217, 176, 114, 0.16);
+  --warn-text: #dfba7d;
+  --danger-soft: rgba(214, 118, 118, 0.16);
+  --danger-text: #e08b8b;
+  --radius: 10px;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  line-height: 1.6;
+  min-height: 100vh;
+}
+
+/* Navbar */
+.navbar {
+  background-color: var(--bg-surface);
+  border-bottom: 1px solid var(--border-subtle);
+  padding: 1rem 2rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.brand {
+  font-size: 1.1rem;
+  font-weight: 500;
+  color: var(--text-primary);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.brand-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: var(--ember-primary);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 1.2rem;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+/* Layout Containers */
+.auth-wrapper {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 100vh;
+  padding: 1.5rem;
+}
+
+.auth-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 2.2rem;
+  width: 100%;
+  max-width: 430px;
+}
+
+.container {
+  max-width: 1120px;
+  margin: 2rem auto;
+  padding: 0 1.5rem;
+  display: grid;
+  grid-template-columns: 1fr 1.45fr;
+  gap: 1.75rem;
+}
+
+@media (max-width: 860px) {
+  .container {
+    grid-template-columns: 1fr;
+  }
+}
+
+.card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius);
+  padding: 1.6rem;
+}
+
+h1, h2, h3 {
+  font-weight: 500;
+  color: var(--text-primary);
+}
+
+.subtitle {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-top: 0.25rem;
+  margin-bottom: 1.5rem;
+}
+
+/* Tabs */
+.tabs {
+  display: flex;
+  gap: 0.5rem;
+  background-color: var(--bg-main);
+  padding: 0.3rem;
+  border-radius: 8px;
+  margin-bottom: 1.5rem;
+}
+
+.tab-btn {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  padding: 0.55rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  transition: all 0.2s ease;
+}
+
+.tab-btn.active {
+  background-color: var(--bg-elevated);
+  color: var(--ember-primary);
+}
+
+/* Form Elements */
+.form-group {
+  margin-bottom: 1.1rem;
+}
+
+label {
+  display: block;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 0.4rem;
+}
+
+input, select, textarea {
+  width: 100%;
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 0.65rem 0.85rem;
+  color: var(--text-primary);
+  font-size: 0.92rem;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+input:focus, select:focus, textarea:focus {
+  border-color: var(--ember-primary);
+}
+
+textarea {
+  resize: vertical;
+  min-height: 105px;
+}
+
+.btn {
+  background-color: var(--ember-primary);
+  color: #151517;
+  border: none;
+  border-radius: 7px;
+  padding: 0.7rem 1.2rem;
+  font-size: 0.92rem;
+  font-weight: 500;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color 0.2s ease;
+}
+
+.btn:hover {
+  background-color: var(--ember-hover);
+}
+
+.btn-outline {
+  background: transparent;
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  padding: 0.45rem 0.9rem;
+  border-radius: 6px;
+  cursor: pointer;
+  font-size: 0.85rem;
+}
+
+.btn-outline:hover {
+  border-color: var(--ember-primary);
+  color: var(--ember-primary);
+}
+
+/* Alerts & Validation Feedback */
+.alert {
+  padding: 0.75rem 1rem;
+  border-radius: 7px;
+  font-size: 0.86rem;
+  margin-bottom: 1rem;
+  display: none;
+}
+
+.alert.error {
+  display: block;
+  background-color: var(--danger-soft);
+  color: var(--danger-text);
+  border: 1px solid rgba(224, 139, 139, 0.25);
+}
+
+.alert.success {
+  display: block;
+  background-color: var(--success-soft);
+  color: var(--success-text);
+  border: 1px solid rgba(142, 196, 154, 0.25);
+}
+
+/* Ticket List Items */
+.ticket-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ticket-item {
+  background-color: var(--bg-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 1rem 1.15rem;
+  transition: border-color 0.2s ease;
+}
+
+.ticket-item:hover {
+  border-color: #42424c;
+}
+
+.ticket-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.75rem;
+  margin-bottom: 0.45rem;
+}
+
+.ticket-title {
+  font-size: 0.98rem;
+  color: var(--text-primary);
+}
+
+.ticket-desc {
+  font-size: 0.86rem;
+  color: var(--text-muted);
+  margin-bottom: 0.75rem;
+}
+
+.ticket-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--text-muted);
+}
+
+.badge {
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  background-color: var(--bg-elevated);
+  color: var(--text-muted);
+}
+
+.badge-ember {
+  background-color: var(--ember-soft);
+  color: var(--ember-primary);
+}
+
+.badge-open {
+  background-color: var(--warn-soft);
+  color: var(--warn-text);
+}
+
+.badge-resolved {
+  background-color: var(--success-soft);
+  color: var(--success-text);
+}
+
+.hidden {
+  display: none;
+}

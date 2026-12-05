@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT Helpdesk Portal — Sign In</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div class="auth-wrapper">
+    <div class="auth-card">
+      <div class="brand" style="margin-bottom: 0.4rem;">
+        <span class="brand-dot"></span>
+        <span>EmberDesk IT Support</span>
+      </div>
+      <p class="subtitle">Sign in to submit and track your IT support requests.</p>
+
+      <div class="tabs">
+        <button class="tab-btn active" id="tabLogin" type="button">Sign In</button>
+        <button class="tab-btn" id="tabRegister" type="button">Create Account</button>
+      </div>
+
+      <div id="authAlert" class="alert"></div>
+
+      <!-- Login Form -->
+      <form id="loginForm">
+        <div class="form-group">
+          <label for="loginEmail">Email Address</label>
+          <input type="email" id="loginEmail" placeholder="you@company.com" required />
+        </div>
+        <div class="form-group">
+          <label for="loginPassword">Password</label>
+          <input type="password" id="loginPassword" placeholder="Enter your password" minlength="6" required />
+        </div>
+        <button type="submit" class="btn">Sign In</button>
+      </form>
+
+      <!-- Registration Form -->
+      <form id="registerForm" class="hidden">
+        <div class="form-group">
+          <label for="regName">Full Name</label>
+          <input type="text" id="regName" placeholder="Vikas Kushwaha" minlength="2" required />
+        </div>
+        <div class="form-group">
+          <label for="regEmail">Email Address</label>
+          <input type="email" id="regEmail" placeholder="you@company.com" required />
+        </div>
+        <div class="form-group">
+          <label for="regDept">Department</label>
+          <input type="text" id="regDept" placeholder="Engineering / Finance / HR" value="General" required />
+        </div>
+        <div class="form-group">
+          <label for="regPassword">Password (min 6 characters)</label>
+          <input type="password" id="regPassword" placeholder="Create a password" minlength="6" required />
+        </div>
+        <button type="submit" class="btn">Create Customer Account</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+</body>
+</html>
