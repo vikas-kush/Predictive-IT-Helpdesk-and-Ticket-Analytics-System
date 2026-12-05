@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Desk — EmberDesk IT Support</title>
+  <link rel="stylesheet" href="../css/style.css" />
+  <style>
+    .agent-layout {
+      max-width: 1280px;
+      margin: 1.75rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      grid-template-columns: 1.25fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 960px) {
+      .agent-layout {
+        grid-template-columns: 1fr;
+      }
+    }
+    .filter-bar {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr;
+      gap: 0.65rem;
+      margin-bottom: 1.25rem;
+    }
+    @media (max-width: 700px) {
+      .filter-bar {
+        grid-template-columns: 1fr 1fr;
+      }
+    }
+    .ticket-selectable {
+      cursor: pointer;
+    }
+    .ticket-selectable.selected {
+      border-color: var(--ember-primary);
+      background-color: var(--bg-elevated);
+    }
+    .control-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.85rem;
+      margin-top: 1rem;
+    }
+    .comment-thread {
+      max-height: 270px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+      margin: 1rem 0;
+      padding-right: 0.25rem;
+    }
+    .comment-box {
+      background-color: var(--bg-main);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 0.75rem 0.9rem;
+      font-size: 0.86rem;
+    }
+    .comment-box.internal {
+      border-left: 3px solid var(--ember-primary);
+      background-color: rgba(212, 132, 106, 0.06);
+    }
+    .comment-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      margin-bottom: 0.3rem;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      margin-bottom: 0.8rem;
+    }
+    .checkbox-row input[type="checkbox"] {
+      width: auto;
+      accent-color: var(--ember-primary);
+    }
+  </style>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>EmberDesk Agent Workspace</span>
+    </div>
+    <div class="nav-right">
+      <span id="agentGreeting">Loading...</span>
+      <button id="logoutBtn" class="btn-outline" type="button">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="agent-layout">
+    <!-- Left Column: Ticket Queue with Search & Filters -->
+    <section class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+        <h2>Support Ticket Queue</h2>
+        <button id="agentRefreshBtn" class="btn-outline" type="button">Refresh</button>
+      </div>
+      <p class="subtitle">Search, filter, and select a ticket to manage or reply.</p>
+
+      <div class="filter-bar">
+        <input type="text" id="filterSearch" placeholder="Search title or description..." />
+        <select id="filterStatus">
+          <option value="">All Statuses</option>
+          <option value="Open">Open</option>
+          <option value="In Progress">In Progress</option>
+          <option value="On Hold">On Hold</option>
+          <option value="Resolved">Resolved</option>
+          <option value="Closed">Closed</option>
+        </select>
+        <select id="filterPriority">
+          <option value="">All Priorities</option>
+          <option value="Low">Low</option>
+          <option value="Medium">Medium</option>
+          <option value="High">High</option>
+          <option value="Critical">Critical</option>
+        </select>
+        <select id="filterCategory">
+          <option value="">All Categories</option>
+        </select>
+      </div>
+
+      <div id="agentTicketsList" class="ticket-list">
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Loading ticket queue...</p>
+      </div>
+    </section>
+
+    <!-- Right Column: Ticket Inspector, Reassignment, Status & Comments -->
+    <section class="card" id="ticketInspector">
+      <div id="inspectorPlaceholder">
+        <h2>Ticket Details & Actions</h2>
+        <p class="subtitle">Select any ticket from the queue on the left to update its status, reassign it, or post comments.</p>
+      </div>
+
+      <div id="inspectorContent" class="hidden">
+        <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem;">
+          <h2 id="detailTitle">#1 — Ticket Title</h2>
+          <span id="detailStatusBadge" class="badge badge-open">Open</span>
+        </div>
+        <p id="detailMeta" class="subtitle" style="margin-bottom: 0.85rem;"></p>
+        <p id="detailDescription" style="font-size: 0.9rem; color: var(--text-primary); background: var(--bg-main); padding: 0.9rem; border-radius: 8px; border: 1px solid var(--border-subtle);"></p>
+
+        <div id="agentAlert" class="alert" style="margin-top: 1rem;"></div>
+
+        <!-- Status, Priority, Category & Reassignment Controls -->
+        <div class="control-grid">
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="updateStatus">Status</label>
+            <select id="updateStatus">
+              <option value="Open">Open</option>
+              <option value="In Progress">In Progress</option>
+              <option value="On Hold">On Hold (Pause SLA)</option>
+              <option value="Resolved">Resolved</option>
+              <option value="Closed">Closed</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="updatePriority">Priority</label>
+            <select id="updatePriority">
+              <option value="Low">Low</option>
+              <option value="Medium">Medium</option>
+              <option value="High">High</option>
+              <option value="Critical">Critical</option>
+            </select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="updateCategory">Category</label>
+            <select id="updateCategory"></select>
+          </div>
+
+          <div class="form-group" style="margin-bottom: 0;">
+            <label for="updateAssignee">Assigned Agent</label>
+            <select id="updateAssignee">
+              <option value="">-- Unassigned --</option>
+            </select>
+          </div>
+        </div>
+
+        <button id="saveTicketChangesBtn" class="btn" type="button" style="margin-top: 1rem;">
+          Save Ticket Updates
+        </button>
+
+        <!-- Comments Section -->
+        <hr style="border: none; border-top: 1px solid var(--border-subtle); margin: 1.5rem 0 1.1rem;" />
+        <h3>Discussion & Notes</h3>
+        <div id="commentThread" class="comment-thread"></div>
+
+        <form id="agentCommentForm">
+          <div class="form-group" style="margin-bottom: 0.6rem;">
+            <textarea id="commentInput" placeholder="Write a reply to the customer or an internal agent note..." style="min-height: 75px;" required></textarea>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="internalNoteCheck" />
+            <span>Internal staff note (hidden from customer)</span>
+          </label>
+          <button type="submit" class="btn">Post Comment</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/app.js"></script>
+</body>
+</html>

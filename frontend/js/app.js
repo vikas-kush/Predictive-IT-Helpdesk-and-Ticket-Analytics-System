@@ -21,6 +21,15 @@ function getStoredUser() {
   return raw ? JSON.parse(raw) : null;
 }
 
+function escapeHtml(str) {
+  if (!str) return "";
+  return String(str)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
 // ==========================================
 // 1. AUTH PAGE LOGIC (index.html)
 // ==========================================
@@ -48,7 +57,6 @@ if (loginForm && registerForm) {
     clearAlert(authAlert);
   });
 
-  // Handle Login
   loginForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAlert(authAlert);
@@ -71,13 +79,18 @@ if (loginForm && registerForm) {
 
       localStorage.setItem("access_token", data.access_token);
       localStorage.setItem("user_info", JSON.stringify(data.user));
-      window.location.href = "pages/customer-dashboard.html";
+
+      // Route based on user role
+      if (data.user.role === "agent" || data.user.role === "admin") {
+        window.location.href = "pages/agent-dashboard.html";
+      } else {
+        window.location.href = "pages/customer-dashboard.html";
+      }
     } catch (err) {
       showAlert(authAlert, "Cannot reach backend server. Make sure Uvicorn is running.");
     }
   });
 
-  // Handle Registration
   registerForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAlert(authAlert);
@@ -134,10 +147,8 @@ if (ticketForm) {
   }
 
   document.getElementById("userGreeting").textContent = `${user.full_name} (${user.role})`;
-
   document.getElementById("logoutBtn").addEventListener("click", () => {
-    localStorage.removeItem("access_token");
-    localStorage.removeItem("user_info");
+    localStorage.clear();
     window.location.href = "../index.html";
   });
 
@@ -145,7 +156,6 @@ if (ticketForm) {
   const categorySelect = document.getElementById("ticketCategory");
   const myTicketsList = document.getElementById("myTicketsList");
 
-  // Load Categories Dropdown
   async function loadCategories() {
     try {
       const res = await fetch(`${API_BASE}/tickets/categories`, {
@@ -164,7 +174,6 @@ if (ticketForm) {
     }
   }
 
-  // Load Customer's Submitted Tickets
   async function loadMyTickets() {
     try {
       const res = await fetch(`${API_BASE}/tickets/my`, {
@@ -177,18 +186,15 @@ if (ticketForm) {
       const tickets = await res.json();
 
       if (tickets.length === 0) {
-        myTicketsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No tickets submitted yet. Use the form on the left to create your first ticket.</p>`;
+        myTicketsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No tickets submitted yet.</p>`;
         return;
       }
 
       myTicketsList.innerHTML = tickets
         .map((t) => {
           const statusClass =
-            t.status === "Resolved" || t.status === "Closed"
-              ? "badge-resolved"
-              : "badge-open";
+            t.status === "Resolved" || t.status === "Closed" ? "badge-resolved" : "badge-open";
           const createdDate = new Date(t.created_at).toLocaleDateString();
-
           return `
             <div class="ticket-item">
               <div class="ticket-header">
@@ -206,11 +212,10 @@ if (ticketForm) {
         })
         .join("");
     } catch (err) {
-      myTicketsList.innerHTML = `<p style="color: var(--danger-text); font-size: 0.9rem;">Error loading tickets. Ensure backend server is running.</p>`;
+      myTicketsList.innerHTML = `<p style="color: var(--danger-text); font-size: 0.9rem;">Error loading tickets.</p>`;
     }
   }
 
-  // Submit New Ticket with Validation
   ticketForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAlert(ticketAlert);
@@ -220,15 +225,6 @@ if (ticketForm) {
     const priority = document.getElementById("ticketPriority").value;
     const rawCat = categorySelect.value;
     const category_id = rawCat ? parseInt(rawCat, 10) : null;
-
-    if (title.length < 5) {
-      showAlert(ticketAlert, "Issue summary must be at least 5 characters.");
-      return;
-    }
-    if (description.length < 10) {
-      showAlert(ticketAlert, "Please provide at least 10 characters in the description.");
-      return;
-    }
 
     try {
       const res = await fetch(`${API_BASE}/tickets/`, {
@@ -255,17 +251,251 @@ if (ticketForm) {
   });
 
   document.getElementById("refreshTicketsBtn").addEventListener("click", loadMyTickets);
-
-  // Initial load
   loadCategories();
   loadMyTickets();
 }
 
-function escapeHtml(str) {
-  if (!str) return "";
-  return str
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
+// ==========================================
+// 3. AGENT DESK LOGIC (agent-dashboard.html)
+// ==========================================
+const agentTicketsList = document.getElementById("agentTicketsList");
+
+if (agentTicketsList) {
+  const token = getToken();
+  const user = getStoredUser();
+
+  if (!token || !user || (user.role !== "agent" && user.role !== "admin")) {
+    window.location.href = "../index.html";
+  }
+
+  document.getElementById("agentGreeting").textContent = `${user.full_name} (${user.role})`;
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    localStorage.clear();
+    window.location.href = "../index.html";
+  });
+
+  const filterSearch = document.getElementById("filterSearch");
+  const filterStatus = document.getElementById("filterStatus");
+  const filterPriority = document.getElementById("filterPriority");
+  const filterCategory = document.getElementById("filterCategory");
+  const updateCategory = document.getElementById("updateCategory");
+  const updateAssignee = document.getElementById("updateAssignee");
+  const agentAlert = document.getElementById("agentAlert");
+
+  let currentTickets = [];
+  let selectedTicketId = null;
+
+  async function initAgentDropdowns() {
+    try {
+      const [catRes, agentRes] = await Promise.all([
+        fetch(`${API_BASE}/tickets/categories`, { headers: { Authorization: `Bearer ${token}` } }),
+        fetch(`${API_BASE}/tickets/agents`, { headers: { Authorization: `Bearer ${token}` } }),
+      ]);
+
+      if (catRes.ok) {
+        const categories = await catRes.json();
+        categories.forEach((c) => {
+          filterCategory.innerHTML += `<option value="${c.id}">${escapeHtml(c.name)}</option>`;
+          updateCategory.innerHTML += `<option value="${c.id}">${escapeHtml(c.name)}</option>`;
+        });
+      }    
+              if (agentRes.ok) {
+        const agents = await agentRes.json();
+        agents.forEach((a) => {
+          updateAssignee.innerHTML += `<option value="${a.id}">${escapeHtml(a.full_name)} (${a.role})</option>`;
+        });
+      }
+    } catch (err) {
+      console.error("Failed to load dropdowns:", err);
+    }
+  }
+
+  async function loadAgentQueue() {
+    const params = new URLSearchParams();
+    if (filterSearch.value.trim()) params.append("search", filterSearch.value.trim());
+    if (filterStatus.value) params.append("status", filterStatus.value);
+    if (filterPriority.value) params.append("priority", filterPriority.value);
+    if (filterCategory.value) params.append("category_id", filterCategory.value);
+
+    try {
+      const res = await fetch(`${API_BASE}/tickets/?${params.toString()}`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      currentTickets = await res.json();
+
+      if (currentTickets.length === 0) {
+        agentTicketsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No tickets match your current filters.</p>`;
+        return;
+      }
+
+      agentTicketsList.innerHTML = currentTickets
+        .map((t) => {
+          const statusClass =
+            t.status === "Resolved" || t.status === "Closed" ? "badge-resolved" : "badge-open";
+          const isSelected = t.id === selectedTicketId ? "selected" : "";
+          return `
+            <div class="ticket-item ticket-selectable ${isSelected}" data-id="${t.id}">
+              <div class="ticket-header">
+                <span class="ticket-title">#${t.id} — ${escapeHtml(t.title)}</span>
+                <span class="badge ${statusClass}">${t.status}</span>
+              </div>
+              <p class="ticket-desc">${escapeHtml(t.description)}</p>
+              <div class="ticket-meta">
+                <span class="badge badge-ember">${escapeHtml(t.category_name)}</span>
+                <span class="badge">Priority: ${t.priority}</span>
+                <span>${t.assigned_to ? `Agent #${t.assigned_to}` : "Unassigned"}</span>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      document.querySelectorAll(".ticket-selectable").forEach((card) => {
+        card.addEventListener("click", () => {
+          const id = parseInt(card.getAttribute("data-id"), 10);
+          openTicketInspector(id);
+        });
+      });
+    } catch (err) {
+      agentTicketsList.innerHTML = `<p style="color: var(--danger-text); font-size: 0.9rem;">Error loading ticket queue.</p>`;
+    }
+  }
+
+  async function openTicketInspector(ticketId) {
+    selectedTicketId = ticketId;
+    clearAlert(agentAlert);
+    const ticket = currentTickets.find((t) => t.id === ticketId);
+    if (!ticket) return;
+
+    document.querySelectorAll(".ticket-selectable").forEach((el) => {
+      el.classList.toggle("selected", parseInt(el.getAttribute("data-id"), 10) === ticketId);
+    });
+
+    document.getElementById("inspectorPlaceholder").classList.add("hidden");
+    document.getElementById("inspectorContent").classList.remove("hidden");
+
+    document.getElementById("detailTitle").textContent = `#${ticket.id} — ${ticket.title}`;
+    const badge = document.getElementById("detailStatusBadge");
+    badge.textContent = ticket.status;
+    badge.className = `badge ${
+      ticket.status === "Resolved" || ticket.status === "Closed" ? "badge-resolved" : "badge-open"
+    }`;
+    document.getElementById("detailMeta").textContent = `Created by Customer #${ticket.created_by} • ${new Date(
+      ticket.created_at
+    ).toLocaleString()}`;
+    document.getElementById("detailDescription").textContent = ticket.description;
+
+    document.getElementById("updateStatus").value = ticket.status;
+    document.getElementById("updatePriority").value = ticket.priority;
+    updateCategory.value = ticket.category_id || "";
+    updateAssignee.value = ticket.assigned_to || "";
+
+    await loadComments(ticketId);
+  }
+
+  async function loadComments(ticketId) {
+    const thread = document.getElementById("commentThread");
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${ticketId}/comments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const comments = await res.json();
+
+      if (comments.length === 0) {
+        thread.innerHTML = `<p style="color: var(--text-muted); font-size: 0.85rem;">No comments yet.</p>`;
+        return;
+      }
+
+      thread.innerHTML = comments
+        .map(
+          (c) => `
+          <div class="comment-box ${c.is_internal ? "internal" : ""}">
+            <div class="comment-meta">
+              <span><strong>${escapeHtml(c.author_name)}</strong> (${c.author_role})${
+            c.is_internal ? " • Internal Note" : ""
+          }</span>
+              <span>${new Date(c.created_at).toLocaleString()}</span>
+            </div>
+            <div>${escapeHtml(c.comment)}</div>
+          </div>
+        `
+        )
+        .join("");
+    } catch (err) {
+      thread.innerHTML = `<p style="color: var(--danger-text); font-size: 0.85rem;">Failed to load comments.</p>`;
+    }
+  }
+
+  document.getElementById("saveTicketChangesBtn").addEventListener("click", async () => {
+    if (!selectedTicketId) return;
+    clearAlert(agentAlert);
+
+    const payload = {
+      status: document.getElementById("updateStatus").value,
+      priority: document.getElementById("updatePriority").value,
+      category_id: updateCategory.value ? parseInt(updateCategory.value, 10) : null,
+      assigned_to: updateAssignee.value ? parseInt(updateAssignee.value, 10) : null,
+    };
+
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${selectedTicketId}`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showAlert(agentAlert, data.detail || "Failed to update ticket.");
+        return;
+      }
+
+      showAlert(agentAlert, "Ticket updated and logged!", "success");
+      await loadAgentQueue();
+      await openTicketInspector(selectedTicketId);
+    } catch (err) {
+      showAlert(agentAlert, "Network error while saving updates.");
+    }
+  });
+
+  document.getElementById("agentCommentForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!selectedTicketId) return;
+
+    const commentText = document.getElementById("commentInput").value.trim();
+    const isInternal = document.getElementById("internalNoteCheck").checked;
+    if (!commentText) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${selectedTicketId}/comments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ comment: commentText, is_internal: isInternal }),
+      });
+
+      if (res.ok) {
+        document.getElementById("commentInput").value = "";
+        document.getElementById("internalNoteCheck").checked = false;
+        await loadComments(selectedTicketId);
+      }
+    } catch (err) {
+      showAlert(agentAlert, "Failed to post comment.");
+    }
+  });
+
+  [filterSearch, filterStatus, filterPriority, filterCategory].forEach((el) => {
+    el.addEventListener("input", loadAgentQueue);
+    el.addEventListener("change", loadAgentQueue);
+  });
+  document.getElementById("agentRefreshBtn").addEventListener("click", loadAgentQueue);
+
+  initAgentDropdowns().then(loadAgentQueue);
 }

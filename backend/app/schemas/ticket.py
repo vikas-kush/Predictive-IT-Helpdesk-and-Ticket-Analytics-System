@@ -35,3 +35,32 @@ class TicketResponse(BaseModel):
     updated_at: Optional[datetime] = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+# Agent / Admin ticket update (status, priority, category, or reassignment)
+class TicketAgentUpdate(BaseModel):
+    status: Optional[Literal["Open", "In Progress", "On Hold", "Resolved", "Closed"]] = None
+    priority: Optional[Literal["Low", "Medium", "High", "Critical"]] = None
+    category_id: Optional[int] = None
+    assigned_to: Optional[int] = None
+
+
+# Comment creation schema
+class CommentCreate(BaseModel):
+    comment: str = Field(..., min_length=1, max_length=2000)
+    is_internal: bool = False
+
+
+# Comment response schema
+class CommentResponse(BaseModel):
+    id: int
+    ticket_id: int
+    user_id: int
+    author_name: str
+    author_role: str
+    comment: str
+    is_internal: bool
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+
