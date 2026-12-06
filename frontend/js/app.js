@@ -140,13 +140,15 @@ const ticketForm = document.getElementById("ticketForm");
 
 if (ticketForm) {
   const token = getToken();
-  const user = getStoredUser();
+  let user = getStoredUser();
 
   if (!token || !user) {
     window.location.href = "../index.html";
   }
 
-  document.getElementById("userGreeting").textContent = `${user.full_name} (${user.role})`;
+  const greetingEl = document.getElementById("userGreeting");
+  greetingEl.textContent = `${user.full_name} (${user.role})`;
+
   document.getElementById("logoutBtn").addEventListener("click", () => {
     localStorage.clear();
     window.location.href = "../index.html";
@@ -155,6 +157,13 @@ if (ticketForm) {
   const ticketAlert = document.getElementById("ticketAlert");
   const categorySelect = document.getElementById("ticketCategory");
   const myTicketsList = document.getElementById("myTicketsList");
+
+  // Ticket Conversation Modal Elements
+  const custTicketModal = document.getElementById("customerTicketModal");
+  const custCommentThread = document.getElementById("custCommentThread");
+  const custCommentAlert = document.getElementById("custCommentAlert");
+  let myTicketsCache = [];
+  let activeCustomerTicketId = null;
 
   async function loadCategories() {
     try {
@@ -183,20 +192,20 @@ if (ticketForm) {
         window.location.href = "../index.html";
         return;
       }
-      const tickets = await res.json();
+      myTicketsCache = await res.json();
 
-      if (tickets.length === 0) {
+      if (myTicketsCache.length === 0) {
         myTicketsList.innerHTML = `<p style="color: var(--text-muted); font-size: 0.9rem;">No tickets submitted yet.</p>`;
         return;
       }
 
-      myTicketsList.innerHTML = tickets
+      myTicketsList.innerHTML = myTicketsCache
         .map((t) => {
           const statusClass =
             t.status === "Resolved" || t.status === "Closed" ? "badge-resolved" : "badge-open";
           const createdDate = new Date(t.created_at).toLocaleDateString();
           return `
-            <div class="ticket-item">
+            <div class="ticket-item" data-cust-id="${t.id}" style="cursor: pointer;">
               <div class="ticket-header">
                 <span class="ticket-title">#${t.id} — ${escapeHtml(t.title)}</span>
                 <span class="badge ${statusClass}">${t.status}</span>
@@ -206,16 +215,184 @@ if (ticketForm) {
                 <span class="badge badge-ember">${escapeHtml(t.category_name)}</span>
                 <span class="badge">Priority: ${t.priority}</span>
                 <span>Submitted: ${createdDate}</span>
+                <span style="margin-left: auto; color: var(--ember-primary);">View & Reply →</span>
               </div>
             </div>
           `;
         })
         .join("");
+
+      document.querySelectorAll("[data-cust-id]").forEach((card) => {
+        card.addEventListener("click", () => {
+          const id = parseInt(card.getAttribute("data-cust-id"), 10);
+          openCustomerTicketModal(id);
+        });
+      });
     } catch (err) {
       myTicketsList.innerHTML = `<p style="color: var(--danger-text); font-size: 0.9rem;">Error loading tickets.</p>`;
     }
   }
 
+  async function openCustomerTicketModal(ticketId) {
+    const ticket = myTicketsCache.find((t) => t.id === ticketId);
+    if (!ticket) return;
+
+    activeCustomerTicketId = ticketId;
+    clearAlert(custCommentAlert);
+    document.getElementById("custModalTitle").textContent = `#${ticket.id} — ${ticket.title}`;
+    document.getElementById("custModalMeta").textContent = `Status: ${ticket.status} • Priority: ${ticket.priority} • Category: ${ticket.category_name}`;
+    document.getElementById("custModalDesc").textContent = ticket.description;
+
+    custTicketModal.classList.remove("hidden");
+    await loadCustomerComments(ticketId);
+  }
+
+  async function loadCustomerComments(ticketId) {
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${ticketId}/comments`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const comments = await res.json();
+
+      if (comments.length === 0) {
+        custCommentThread.innerHTML = `<p style="color: var(--text-muted); font-size: 0.85rem;">No replies yet. Our support team will respond shortly.</p>`;
+        return;
+      }
+
+      custCommentThread.innerHTML = comments
+        .map(
+          (c) => `
+          <div class="comment-box">
+            <div class="comment-meta">
+              <span><strong>${escapeHtml(c.author_name)}</strong> (${c.author_role})</span>
+              <span>${new Date(c.created_at).toLocaleString()}</span>
+            </div>
+            <div>${escapeHtml(c.comment)}</div>
+          </div>
+        `
+        )
+        .join("");
+    } catch (err) {
+      custCommentThread.innerHTML = `<p style="color: var(--danger-text); font-size: 0.85rem;">Could not load comments.</p>`;
+    }
+  }
+
+  document.getElementById("closeCustTicketModal").addEventListener("click", () => {
+    custTicketModal.classList.add("hidden");
+    activeCustomerTicketId = null;
+  });
+
+  document.getElementById("custCommentForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (!activeCustomerTicketId) return;
+    clearAlert(custCommentAlert);
+
+    const input = document.getElementById("custCommentInput");
+    const commentText = input.value.trim();
+    if (!commentText) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${activeCustomerTicketId}/comments`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ comment: commentText, is_internal: false }),
+      });
+
+      if (!res.ok) {
+        const errData = await res.json();
+        showAlert(custCommentAlert, errData.detail || "Failed to post reply.");
+        return;
+      }
+
+      input.value = "";
+      await loadCustomerComments(activeCustomerTicketId);
+    } catch (err) {
+      showAlert(custCommentAlert, "Network error while sending reply.");
+    }
+  });
+
+  // Profile & Password Modal Logic
+  const profileModal = document.getElementById("profileModal");
+  const profileAlert = document.getElementById("profileAlert");
+
+  document.getElementById("openProfileBtn").addEventListener("click", () => {
+    clearAlert(profileAlert);
+    document.getElementById("profName").value = user.full_name;
+    document.getElementById("profDept").value = user.department || "";
+    profileModal.classList.remove("hidden");
+  });
+
+  document.getElementById("closeProfileModal").addEventListener("click", () => {
+    profileModal.classList.add("hidden");
+  });
+
+  document.getElementById("profileUpdateForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAlert(profileAlert);
+
+    const full_name = document.getElementById("profName").value.trim();
+    const department = document.getElementById("profDept").value.trim();
+
+    try {
+      const res = await fetch(`${API_BASE}/users/me`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ full_name, department }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showAlert(profileAlert, data.detail || "Failed to update profile.");
+        return;
+      }
+
+      user = data;
+      localStorage.setItem("user_info", JSON.stringify(user));
+      greetingEl.textContent = `${user.full_name} (${user.role})`;
+      showAlert(profileAlert, "Profile updated!", "success");
+    } catch (err) {
+      showAlert(profileAlert, "Network error updating profile.");
+    }
+  });
+
+  document.getElementById("passwordChangeForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAlert(profileAlert);
+
+    const current_password = document.getElementById("currPass").value;
+    const new_password = document.getElementById("newPass").value;
+
+    try {
+      const res = await fetch(`${API_BASE}/users/me/password`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ current_password, new_password }),
+      });
+      const data = await res.json();
+
+      if (!res.ok) {
+        showAlert(profileAlert, data.detail || "Password update failed.");
+        return;
+      }
+
+      document.getElementById("passwordChangeForm").reset();
+      showAlert(profileAlert, "Password changed successfully!", "success");
+    } catch (err) {
+      showAlert(profileAlert, "Network error changing password.");
+    }
+  });
+
+  // Submit New Ticket
   ticketForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     clearAlert(ticketAlert);
@@ -254,6 +431,8 @@ if (ticketForm) {
   loadCategories();
   loadMyTickets();
 }
+
+
 
 // ==========================================
 // 3. AGENT DESK LOGIC (agent-dashboard.html)
