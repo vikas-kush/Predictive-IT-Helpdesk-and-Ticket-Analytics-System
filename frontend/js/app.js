@@ -392,6 +392,7 @@ if (agentTicketsList) {
     updateAssignee.value = ticket.assigned_to || "";
 
     await loadComments(ticketId);
+    await loadAuditLogs(ticketId); 
   }
 
   async function loadComments(ticketId) {
@@ -427,6 +428,43 @@ if (agentTicketsList) {
       thread.innerHTML = `<p style="color: var(--danger-text); font-size: 0.85rem;">Failed to load comments.</p>`;
     }
   }
+
+  async function loadAuditLogs(ticketId) {
+    const logContainer = document.getElementById("auditLogThread");
+    if (!logContainer) return;
+
+    try {
+      const res = await fetch(`${API_BASE}/tickets/${ticketId}/audit-logs`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!res.ok) return;
+      const logs = await res.json();
+
+      if (logs.length === 0) {
+        logContainer.innerHTML = `<p style="color: var(--text-muted); font-size: 0.85rem;">No audit records found.</p>`;
+        return;
+      }
+
+      logContainer.innerHTML = logs
+        .map(
+          (l) => `
+          <div class="comment-box" style="padding: 0.6rem 0.85rem;">
+            <div class="comment-meta">
+              <span><strong>${escapeHtml(l.action)}</strong> by ${escapeHtml(l.actor_name)}</span>
+              <span>${new Date(l.created_at).toLocaleString()}</span>
+            </div>
+            <div style="font-size: 0.82rem; color: var(--text-muted);">
+              ${l.old_value ? `${escapeHtml(l.old_value)} → ` : ""}<span style="color: var(--ember-primary);">${escapeHtml(l.new_value || "")}</span>
+            </div>
+          </div>
+        `
+        )
+        .join("");
+    } catch (err) {
+      logContainer.innerHTML = `<p style="color: var(--danger-text); font-size: 0.85rem;">Failed to load audit logs.</p>`;
+    }
+  }
+
 
   document.getElementById("saveTicketChangesBtn").addEventListener("click", async () => {
     if (!selectedTicketId) return;

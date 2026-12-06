@@ -64,3 +64,16 @@ class CommentResponse(BaseModel):
 
     model_config = ConfigDict(from_attributes=True)
 
+# AuditLogResponse - added during week6
+class AuditLogResponse(BaseModel):
+    id: int
+    ticket_id: int
+    changed_by: int
+    actor_name: str
+    action: str
+    old_value: Optional[str] = None
+    new_value: Optional[str] = None
+    created_at: Optional[datetime] = None
+
+    model_config = ConfigDict(from_attributes=True)
+

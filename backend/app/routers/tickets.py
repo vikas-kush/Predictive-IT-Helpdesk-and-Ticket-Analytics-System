@@ -1,3 +1,15 @@
+from app.schemas.ticket import (
+    AuditLogResponse,
+    CategoryResponse,
+    CommentCreate,
+    CommentResponse,
+    TicketAgentUpdate,
+    TicketCreate,
+    TicketResponse,
+)
+
+from app.services.ticket_lifecycle import apply_status_transition
+
 from datetime import datetime, timezone
 from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,14 +22,8 @@ from app.models.category import Category
 from app.models.comment import Comment
 from app.models.ticket import Ticket
 from app.models.user import User
-from app.schemas.ticket import (
-    CategoryResponse,
-    CommentCreate,
-    CommentResponse,
-    TicketAgentUpdate,
-    TicketCreate,
-    TicketResponse,
-)
+
+
 
 router = APIRouter(prefix="/tickets", tags=["Tickets & Agent Desk"])
 
@@ -188,18 +194,8 @@ def update_ticket_by_agent(
     logs_to_add = []
 
     if update_data.status is not None and update_data.status != ticket.status:
-        logs_to_add.append(
-            AuditLog(
-                ticket_id=ticket.id,
-                changed_by=staff_user.id,
-                action="Status Changed",
-                old_value=ticket.status,
-                new_value=update_data.status,
-            )
-        )
-        ticket.status = update_data.status
-        if update_data.status == "Resolved" and ticket.resolved_at is None:
-            ticket.resolved_at = datetime.now(timezone.utc)
+        apply_status_transition(ticket, update_data.status, staff_user.id, db)
+
 
     if update_data.priority is not None and update_data.priority != ticket.priority:
         logs_to_add.append(
@@ -333,3 +329,45 @@ def get_ticket_comments(
             }
         )
     return results
+
+
+# 10. AUDIT HISTORY: GET FULL CHANGE LOG FOR A TICKET
+@router.get("/{ticket_id}/audit-logs", response_model=List[AuditLogResponse])
+def get_ticket_audit_logs(
+    ticket_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    ticket = db.query(Ticket).filter(Ticket.id == ticket_id).first()
+    if not ticket:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found")
+
+    if current_user.role == "customer" and ticket.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied",
+        )
+
+    logs = (
+        db.query(AuditLog)
+        .filter(AuditLog.ticket_id == ticket_id)
+        .order_by(AuditLog.created_at.asc())
+        .all()
+    )
+    results = []
+    for log in logs:
+        actor = db.query(User).filter(User.id == log.changed_by).first()
+        results.append(
+            {
+                "id": log.id,
+                "ticket_id": log.ticket_id,
+                "changed_by": log.changed_by,
+                "actor_name": actor.full_name if actor else "System",
+                "action": log.action,
+                "old_value": log.old_value,
+                "new_value": log.new_value,
+                "created_at": log.created_at,
+            }
+        )
+    return results
+
