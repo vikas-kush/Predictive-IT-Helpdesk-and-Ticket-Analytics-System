@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin Console — EmberDesk IT Support</title>
+  <link rel="stylesheet" href="../css/style.css" />
+</head>
+<body>
+  <nav class="navbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>EmberDesk Admin Console</span>
+    </div>
+    <div class="nav-right">
+      <span id="adminGreeting">Loading...</span>
+      <a href="agent-dashboard.html" class="btn-outline" style="text-decoration: none;">Agent Desk</a>
+      <button id="logoutBtn" class="btn-outline" type="button">Sign Out</button>
+    </div>
+  </nav>
+
+  <main class="container">
+    <!-- Left Column: SLA Policies & Categories -->
+    <div style="display: flex; flex-direction: column; gap: 1.5rem;">
+      <section class="card">
+        <h2>SLA Policy Configuration</h2>
+        <p class="subtitle">Define response and resolution targets by ticket priority.</p>
+        <div id="slaAlert" class="alert"></div>
+
+        <form id="slaForm">
+          <div class="form-group">
+            <label for="slaPriority">Priority Level</label>
+            <select id="slaPriority" required>
+              <option value="Critical">Critical</option>
+              <option value="High">High</option>
+              <option value="Medium" selected>Medium</option>
+              <option value="Low">Low</option>
+            </select>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem;">
+            <div class="form-group">
+              <label for="slaRespHours">First Response (hrs)</label>
+              <input type="number" id="slaRespHours" step="0.5" min="0.5" value="2" required />
+            </div>
+            <div class="form-group">
+              <label for="slaResHours">Resolution Target (hrs)</label>
+              <input type="number" id="slaResHours" step="0.5" min="0.5" value="8" required />
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="slaWarningPct">At-Risk Warning Threshold (%)</label>
+            <input type="number" id="slaWarningPct" min="10" max="99" value="75" required />
+          </div>
+          <button type="submit" class="btn">Save SLA Policy</button>
+        </form>
+
+        <div id="slaPoliciesList" class="ticket-list" style="margin-top: 1.25rem;"></div>
+      </section>
+
+      <section class="card">
+        <h2>Ticket Categories</h2>
+        <p class="subtitle">Add categories used for ticket routing and ML classification.</p>
+        <div id="catAlert" class="alert"></div>
+
+        <form id="categoryForm">
+          <div class="form-group">
+            <label for="catName">Category Name</label>
+            <input type="text" id="catName" placeholder="e.g., Network & VPN" minlength="2" required />
+          </div>
+          <div class="form-group">
+            <label for="catDesc">Description (optional)</label>
+            <input type="text" id="catDesc" placeholder="Connectivity, Wi-Fi, and VPN issues" />
+          </div>
+          <button type="submit" class="btn">Add Category</button>
+        </form>
+
+        <div id="adminCategoriesList" style="display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem;"></div>
+      </section>
+    </div>
+
+    <!-- Right Column: User & Role Management -->
+    <section class="card">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.3rem;">
+        <h2>User & Role Management</h2>
+        <button id="refreshUsersBtn" class="btn-outline" type="button">Refresh</button>
+      </div>
+      <p class="subtitle">Assign support agent or admin roles and manage account access.</p>
+      <div id="userAdminAlert" class="alert"></div>
+
+      <div id="adminUsersList" class="ticket-list">
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Loading users...</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="../js/app.js"></script>
+</body>
+</html>

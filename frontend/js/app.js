@@ -81,7 +81,9 @@ if (loginForm && registerForm) {
       localStorage.setItem("user_info", JSON.stringify(data.user));
 
       // Route based on user role
-      if (data.user.role === "agent" || data.user.role === "admin") {
+      if (data.user.role === "admin") {
+        window.location.href = "pages/admin-dashboard.html";
+      } else if (data.user.role === "agent") {
         window.location.href = "pages/agent-dashboard.html";
       } else {
         window.location.href = "pages/customer-dashboard.html";
@@ -715,4 +717,182 @@ if (agentTicketsList) {
   document.getElementById("agentRefreshBtn").addEventListener("click", loadAgentQueue);
 
   initAgentDropdowns().then(loadAgentQueue);
+}
+
+
+// ==========================================
+// 4. ADMIN CONSOLE LOGIC (Week 8)
+// ==========================================
+const slaForm = document.getElementById("slaForm");
+
+if (slaForm) {
+  const token = getToken();
+  const user = getStoredUser();
+
+  if (!token || !user || user.role !== "admin") {
+    window.location.href = "../index.html";
+  }
+
+  document.getElementById("adminGreeting").textContent = `${user.full_name} (Admin)`;
+  document.getElementById("logoutBtn").addEventListener("click", () => {
+    localStorage.clear();
+    window.location.href = "../index.html";
+  });
+
+  const slaAlert = document.getElementById("slaAlert");
+  const catAlert = document.getElementById("catAlert");
+  const userAdminAlert = document.getElementById("userAdminAlert");
+
+  async function loadSLAPolicies() {
+    const res = await fetch(`${API_BASE}/admin/sla-policies`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const policies = await res.json();
+    const listEl = document.getElementById("slaPoliciesList");
+
+    listEl.innerHTML = policies.length
+      ? policies
+          .map(
+            (p) => `
+            <div class="ticket-item" style="padding: 0.75rem 1rem;">
+              <div class="ticket-header">
+                <span class="ticket-title">${p.priority} Priority</span>
+                <span class="badge badge-ember">Warn @ ${p.warning_threshold_percent}%</span>
+              </div>
+              <div class="ticket-meta">
+                <span>Response: ${p.target_response_hours}h</span>
+                <span>Resolution: ${p.target_resolution_hours}h</span>
+              </div>
+            </div>`
+          )
+          .join("")
+      : `<p style="color: var(--text-muted); font-size: 0.85rem;">No SLA policies configured yet.</p>`;
+  }
+
+  async function loadAdminCategories() {
+    const res = await fetch(`${API_BASE}/tickets/categories`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const categories = await res.json();
+    document.getElementById("adminCategoriesList").innerHTML = categories
+      .map((c) => `<span class="badge badge-ember">${escapeHtml(c.name)}</span>`)
+      .join("");
+  }
+
+  async function loadAdminUsers() {
+    const res = await fetch(`${API_BASE}/admin/users`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    if (!res.ok) return;
+    const users = await res.json();
+    const listEl = document.getElementById("adminUsersList");
+
+    listEl.innerHTML = users
+      .map(
+        (u) => `
+        <div class="ticket-item">
+          <div class="ticket-header">
+            <span class="ticket-title">${escapeHtml(u.full_name)}</span>
+            <span class="badge ${u.is_active ? "badge-resolved" : "badge-open"}">${u.is_active ? "Active" : "Disabled"}</span>
+          </div>
+          <p class="ticket-desc" style="margin-bottom: 0.6rem;">${escapeHtml(u.email)} • Dept: ${escapeHtml(u.department || "N/A")}</p>
+          <div style="display: flex; gap: 0.5rem; align-items: center;">
+            <select data-role-user="${u.id}" style="padding: 0.35rem 0.5rem; font-size: 0.82rem;">
+              <option value="customer" ${u.role === "customer" ? "selected" : ""}>Customer</option>
+              <option value="agent" ${u.role === "agent" ? "selected" : ""}>Agent</option>
+              <option value="admin" ${u.role === "admin" ? "selected" : ""}>Admin</option>
+            </select>
+            <select data-active-user="${u.id}" style="padding: 0.35rem 0.5rem; font-size: 0.82rem;">
+              <option value="true" ${u.is_active ? "selected" : ""}>Active</option>
+              <option value="false" ${!u.is_active ? "selected" : ""}>Disabled</option>
+            </select>
+            <button class="btn-outline" data-save-user="${u.id}" type="button">Save</button>
+          </div>
+        </div>`
+      )
+      .join("");
+
+    document.querySelectorAll("[data-save-user]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        clearAlert(userAdminAlert);
+        const id = btn.getAttribute("data-save-user");
+        const role = document.querySelector(`[data-role-user="${id}"]`).value;
+        const is_active = document.querySelector(`[data-active-user="${id}"]`).value === "true";
+
+        const res = await fetch(`${API_BASE}/admin/users/${id}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ role, is_active }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showAlert(userAdminAlert, data.detail || "Failed to update user.");
+          return;
+        }
+        showAlert(userAdminAlert, `Updated ${data.full_name} (${data.role}).`, "success");
+        loadAdminUsers();
+      });
+    });
+  }
+
+  slaForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAlert(slaAlert);
+    const payload = {
+      priority: document.getElementById("slaPriority").value,
+      target_response_hours: parseFloat(document.getElementById("slaRespHours").value),
+      target_resolution_hours: parseFloat(document.getElementById("slaResHours").value),
+      warning_threshold_percent: parseInt(document.getElementById("slaWarningPct").value, 10),
+    };
+
+    const res = await fetch(`${API_BASE}/admin/sla-policies`, {
+      method: "PUT",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(slaAlert, data.detail || "Failed to save SLA policy.");
+      return;
+    }
+    showAlert(slaAlert, `Saved SLA policy for ${data.priority} priority.`, "success");
+    loadSLAPolicies();
+  });
+
+  document.getElementById("categoryForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    clearAlert(catAlert);
+    const name = document.getElementById("catName").value.trim();
+    const description = document.getElementById("catDesc").value.trim() || null;
+
+    const res = await fetch(`${API_BASE}/admin/categories`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name, description }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showAlert(catAlert, data.detail || "Failed to create category.");
+      return;
+    }
+    showAlert(catAlert, `Category '${data.name}' added!`, "success");
+    e.target.reset();
+    loadAdminCategories();
+  });
+
+  document.getElementById("refreshUsersBtn").addEventListener("click", loadAdminUsers);
+  loadSLAPolicies();
+  loadAdminCategories();
+  loadAdminUsers();
 }

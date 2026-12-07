@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app import models
-from app.routers import auth, tickets, users
+from app.routers import admin, auth, tickets, users
 
 app = FastAPI(
     title="Predictive IT Helpdesk & Ticket Analytics API",
@@ -21,6 +21,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(users.router)
 app.include_router(tickets.router)
+app.include_router(admin.router)
 
 
 @app.get("/", tags=["Health"])
