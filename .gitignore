@@ -12,9 +12,9 @@ __pycache__/
 .pytest_cache/
 
 # Large Datasets & Raw ML Artifacts (optional: remove *.joblib if your trained model is small <10MB and you want it in Git)
-*.csv
+#*.csv
 *.pkl
-*.joblib
+#*.joblib
 
 # IDE & OS Files
 .vscode/
